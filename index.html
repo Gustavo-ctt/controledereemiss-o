@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log Control - Fluxo de Reemissão</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <header class="bg-slate-900 text-white p-4 shadow-xl">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-lg"><i class="bi bi-arrow-repeat text-2xl"></i></div>
+                <div>
+                    <h1 class="text-xl font-bold">CONTROLE DE REEMISSÃO</h1>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest">Gestão de CTes e Substitutos</p>
+                </div>
+            </div>
+            <div class="flex gap-4 mt-4 md:mt-0">
+                <div class="flex items-center gap-2 bg-slate-800 p-2 rounded">
+                    <input type="date" id="filtroDataInicio" class="bg-transparent border-none text-xs focus:ring-0 cursor-pointer">
+                    <input type="date" id="filtroDataFim" class="bg-transparent border-none text-xs focus:ring-0 cursor-pointer">
+                </div>
+                <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded text-xs font-bold transition flex items-center gap-2">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> EXCEL
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 mt-6 pb-10">
+        
+        <div id="kpiContainer" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mb-8"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase mb-4">Erros por Colaborador</h3>
+                <canvas id="chartOperador" height="200"></canvas>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase mb-4">Principais Motivos</h3>
+                <canvas id="chartMotivos" height="200"></canvas>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <h3 class="text-[10px] font-bold text-slate-400 uppercase mb-4">Status de Substituição</h3>
+                <canvas id="chartStatus" height="200"></canvas>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            
+            <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-md border border-slate-200 h-fit">
+                <h3 id="formTitle" class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="bi bi-pencil-square text-blue-600"></i> NOVO CADASTRO
+                </h3>
+                <form id="cteForm" class="space-y-4">
+                    <input type="hidden" id="editId">
+                    
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Operador Emissor</label>
+                        <select id="operador" class="w-full p-2 border rounded text-sm bg-slate-50 font-bold outline-none" required>
+                            <option value="">-- Selecione --</option>
+                            <option>Patricia</option><option>Gabriel</option><option>Vitor</option>
+                            <option>Humberto</option><option>Leonan</option><option>Gustavo</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Nº CTe Origem</label>
+                        <input type="text" id="numero" placeholder="Ex: 12345" class="w-full p-2 border rounded text-sm outline-none" required>
+                    </div>
+
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <label class="text-[10px] font-bold text-blue-600 uppercase">CTe Substituto (Opcional)</label>
+                        <input type="text" id="numeroSubstituto" placeholder="Nº do Novo CTe" class="w-full p-2 border rounded text-sm font-bold text-blue-800 outline-none">
+                        <p class="text-[9px] text-blue-400 mt-1 italic">Preencha apenas se já foi reemitido.</p>
+                    </div>
+
+                    <input type="text" id="chave" maxlength="44" placeholder="Chave de Acesso (44 dígitos)" class="w-full p-2 border rounded text-sm outline-none" required>
+                    
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Data Emissão</label>
+                            <input type="date" id="data" class="w-full p-2 border rounded text-sm outline-none" required>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Valor R$</label>
+                            <input type="number" step="0.01" id="valor" placeholder="0,00" class="w-full p-2 border rounded text-sm font-bold outline-none" required>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Operação</label>
+                        <select id="operacao" class="w-full p-2 border rounded text-sm outline-none bg-slate-50">
+                            <option>Bombril</option><option>Citrosuco</option><option>Ambev</option>
+                            <option>Fugini</option><option>Cervejaria Petropolis</option>
+                            <option>Quimica Amparo</option><option>LDC</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase">Motivo do Erro</label>
+                        <select id="motivo" class="w-full p-2 border rounded text-sm outline-none bg-slate-50">
+                            <option>Valor Incorreto</option>
+                            <option>Tomador Incorreto</option>
+                            <option>CFOP Errado</option>
+                            <option>Dados do Veículo</option>
+                            <option>Impostos/Alíquota</option>
+                            <option>Outros</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" id="btnSalvar" class="w-full bg-slate-900 text-white font-bold py-3 rounded-lg hover:bg-black transition shadow-lg text-xs uppercase tracking-widest">Salvar Dados</button>
+                    <button type="button" id="btnCancelar" onclick="resetForm()" class="hidden w-full bg-slate-200 text-slate-600 py-2 rounded text-xs mt-1">Cancelar</button>
+                </form>
+            </div>
+
+            <div class="lg:col-span-3">
+                <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-800 text-white font-bold uppercase text-[10px]">
+                            <tr>
+                                <th class="p-4">Data/Op.</th>
+                                <th class="p-4">CTe Origem</th>
+                                <th class="p-4 text-center">Substituto</th>
+                                <th class="p-4">Operador</th>
+                                <th class="p-4 text-right">Valor R$</th>
+                                <th class="p-4 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaCorpo" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let registros = JSON.parse(localStorage.getItem('logistica_vfinal')) || [];
+        const ops_lista = ["Bombril", "Citrosuco", "Ambev", "Fugini", "Cervejaria Petropolis", "Quimica Amparo", "LDC"];
+        const colabs_lista = ["Patricia", "Gabriel", "Vitor", "Humberto", "Leonan", "Gustavo"];
+        const motivos_lista = ["Valor Incorreto", "Tomador Incorreto", "CFOP Errado", "Dados do Veículo", "Impostos/Alíquota", "Outros"];
+        
+        let charts = {};
+
+        document.getElementById('cteForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const dados = {
+                id: id ? parseInt(id) : Date.now(),
+                operador: document.getElementById('operador').value,
+                chave: document.getElementById('chave').value,
+                numero: document.getElementById('numero').value,
+                numeroSubstituto: document.getElementById('numeroSubstituto').value,
+                operacao: document.getElementById('operacao').value,
+                data: document.getElementById('data').value,
+                valor: parseFloat(document.getElementById('valor').value) || 0,
+                motivo: document.getElementById('motivo').value
+            };
+
+            if (id) {
+                const idx = registros.findIndex(r => r.id == id);
+                registros[idx] = dados;
+            } else {
+                registros.push(dados);
+            }
+            localStorage.setItem('logistica_vfinal', JSON.stringify(registros));
+            resetForm();
+            renderizar();
+        });
+
+        function resetForm() {
+            document.getElementById('cteForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('btnSalvar').innerText = 'SALVAR DADOS';
+            document.getElementById('btnCancelar').classList.add('hidden');
+        }
+
+        function editar(id) {
+            const r = registros.find(x => x.id == id);
+            document.getElementById('editId').value = r.id;
+            document.getElementById('operador').value = r.operador;
+            document.getElementById('chave').value = r.chave;
+            document.getElementById('numero').value = r.numero;
+            document.getElementById('numeroSubstituto').value = r.numeroSubstituto || '';
+            document.getElementById('operacao').value = r.operacao;
+            document.getElementById('data').value = r.data;
+            document.getElementById('valor').value = r.valor;
+            document.getElementById('motivo').value = r.motivo;
+            document.getElementById('btnSalvar').innerText = 'ATUALIZAR';
+            document.getElementById('btnCancelar').classList.remove('hidden');
+        }
+
+        function excluir(id) {
+            if(confirm("Deseja excluir?")) {
+                registros = registros.filter(r => r.id !== id);
+                localStorage.setItem('logistica_vfinal', JSON.stringify(registros));
+                renderizar();
+            }
+        }
+
+        function exportarExcel() {
+            const ws = XLSX.utils.json_to_sheet(registros);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Controle_CTe");
+            XLSX.writeFile(wb, "Relatorio_Reemissao.xlsx");
+        }
+
+        function renderizar() {
+            const corpo = document.getElementById('tabelaCorpo');
+            const dInicio = document.getElementById('filtroDataInicio').value;
+            const dFim = document.getElementById('filtroDataFim').value;
+            corpo.innerHTML = '';
+
+            let kpis = {};
+            let statsOperador = {};
+            let statsMotivos = {};
+            let totalSubstituidos = 0;
+
+            ops_lista.forEach(o => kpis[o] = 0);
+            colabs_lista.forEach(c => statsOperador[c] = 0);
+            motivos_lista.forEach(m => statsMotivos[m] = 0);
+
+            const filtrados = registros.filter(r => (!dInicio || r.data >= dInicio) && (!dFim || r.data <= dFim));
+
+            filtrados.sort((a,b) => b.id - a.id).forEach(r => {
+                kpis[r.operacao] += r.valor;
+                if(statsOperador.hasOwnProperty(r.operador)) statsOperador[r.operador]++;
+                if(statsMotivos.hasOwnProperty(r.motivo)) statsMotivos[r.motivo]++;
+                if(r.numeroSubstituto) totalSubstituidos++;
+
+                corpo.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-4">
+                            <div class="font-bold text-slate-800">${r.operacao}</div>
+                            <div class="text-[10px] text-slate-400">${r.data.split('-').reverse().join('/')}</div>
+                        </td>
+                        <td class="p-4">
+                            <div class="font-bold text-red-600">#${r.numero}</div>
+                            <div class="text-[9px] text-slate-400 uppercase">${r.motivo}</div>
+                        </td>
+                        <td class="p-4 text-center">
+                            ${r.numeroSubstituto ? 
+                                `<span class="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-black border border-emerald-200">#${r.numeroSubstituto}</span>` : 
+                                `<span class="text-slate-300 italic text-xs">Aguardando...</span>`}
+                        </td>
+                        <td class="p-4 font-semibold text-indigo-600">${r.operador}</td>
+                        <td class="p-4 text-right font-black text-slate-700 text-base">R$ ${r.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                        <td class="p-4 text-center space-x-2">
+                            <button onclick="editar(${r.id})" class="text-blue-500 hover:text-blue-700"><i class="bi bi-pencil-square"></i></button>
+                            <button onclick="excluir(${r.id})" class="text-slate-300 hover:text-red-500"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // KPIs superiores
+            const container = document.getElementById('kpiContainer');
+            container.innerHTML = '';
+            ops_lista.forEach(op => {
+                container.innerHTML += `
+                    <div class="bg-white p-3 rounded-lg shadow-sm border-t-4 border-indigo-500">
+                        <p class="text-[9px] font-black text-slate-400 uppercase truncate">${op}</p>
+                        <p class="text-xs font-black text-slate-700">R$ ${kpis[op].toLocaleString('pt-BR')}</p>
+                    </div>
+                `;
+            });
+
+            atualizarGraficos(statsOperador, statsMotivos, totalSubstituidos, filtrados.length);
+        }
+
+        function atualizarGraficos(ops, mot, sub, total) {
+            const ctx1 = document.getElementById('chartOperador').getContext('2d');
+            const ctx2 = document.getElementById('chartMotivos').getContext('2d');
+            const ctx3 = document.getElementById('chartStatus').getContext('2d');
+
+            if(charts.op) charts.op.destroy();
+            if(charts.mot) charts.mot.destroy();
+            if(charts.status) charts.status.destroy();
+
+            charts.op = new Chart(ctx1, {
+                type: 'bar',
+                data: { labels: Object.keys(ops), datasets: [{ data: Object.values(ops), backgroundColor: '#4f46e5' }] },
+                options: { plugins: { legend: { display: false } } }
+            });
+
+            charts.mot = new Chart(ctx2, {
+                type: 'polarArea',
+                data: { labels: Object.keys(mot), datasets: [{ data: Object.values(mot), backgroundColor: ['#ef4444','#f59e0b','#3b82f6','#10b981','#8b5cf6','#64748b'] }] },
+                options: { plugins: { legend: { display: false } } }
+            });
+
+            charts.status = new Chart(ctx3, {
+                type: 'doughnut',
+                data: { 
+                    labels: ['Substituídos', 'Pendentes'], 
+                    datasets: [{ data: [sub, total - sub], backgroundColor: ['#10b981', '#e2e8f0'] }] 
+                }
+            });
+        }
+
+        renderizar();
+        document.getElementById('filtroDataInicio').addEventListener('change', renderizar);
+        document.getElementById('filtroDataFim').addEventListener('change', renderizar);
+    </script>
+</body>
+</html>
